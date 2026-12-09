@@ -13,6 +13,9 @@ class DatabaseSingleton {
           host: process.env.DB_HOST || 'localhost',
           dialect: 'mysql',
           logging: false,
+          dialectOptions: {
+            allowPublicKeyRetrieval: true,
+          },
         }
       );
       DatabaseSingleton.instance = this;
