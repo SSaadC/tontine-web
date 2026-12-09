@@ -1,124 +1,165 @@
-# Plateforme Web de Gestion de Tontine (MVP)
+# TontineWeb — Plateforme de Gestion de Tontines Collaboratives
 
-Application pédagogique réalisée en binôme dans le cadre du module **« Architectures logicielles et Middleware »** (encadrant : M. Hassan FARSI).
-
----
-
-## 1. Stack Technique & Architecture
-* **Backend :** Node.js, Express.js (Architecture **MVC + Services**)
-* **Frontend :** EJS, Bootstrap 5, JavaScript natif
-* **Base de données :** MySQL & Sequelize (ORM)
-* **Temps réel :** WebSocket natif (`ws`) authentifié via `express-session`
-* **Design Patterns obligatoires :**
-  1. **Singleton :** Instance unique de connexion BDD (`patterns/singleton/DatabaseSingleton.js`)
-  2. **Strategy :** Modes de paiement simulés (`patterns/strategy/PaymentStrategy.js` → Cash, Card, Bitcoin)
-  3. **Observer :** Bus d'événements découplé (`patterns/observer/EventBus.js` → Journalisation + WebSocket)
+Application web temps réel de gestion d'épargne collective (tontine) développée dans le cadre du module de Génie Logiciel / Développement Web à l'**INPT** (Filière **SUD — Systèmes Ubiquitaires et Distribués**).
 
 ---
 
-## 2. Installation et démarrage rapide
+## 1. Équipe & Répartition des Rôles
 
-1. Cloner le dépôt et installer les dépendances :
-   ```bash
-   git clone <URL_DU_REPO>
-   cd tontine-web
-   npm install
-   ```
-2. Copier `.env.example` vers `.env` et renseigner vos identifiants MySQL locaux (`DB_HOST`, `DB_USER`, `DB_PASS`, `DB_NAME`, `SESSION_SECRET`).
-3. Lancer le serveur en mode développement :
-   ```bash
-   npx nodemon server.js
-   ```
+| Membre | Rôle & Responsabilités |
+| :--- | :--- |
+| **Saassai Saad** | **Backend, Architecture MVC, Base de données & Temps réel**<br>• Configuration serveur (`app.js`, `server.js`), MySQL & modèles Sequelize (`User`, `Tontine`, `Membership`, `Contribution`).<br>• Implémentation des Design Patterns (**Singleton**, **Strategy**, **Observer**).<br>• Serveur WebSocket (`ws`) et logique métier des tours et cotisations.<br>• Squelettes fonctionnels HTML/JS initiaux pour valider l'intégration. |
+| **Oussamat Zainoudine** | **Front-end, Design UI/UX & Scénario de démonstration**<br>• Personnalisation et amélioration visuelle des pages HTML5 / CSS3 / Bootstrap 5 (`public/`).<br>• Enrichissement du style (`public/css/style.css`), ergonomie, messages de confirmation et expérience utilisateur.<br>• Préparation des comptes et données de test pour la soutenance. |
 
 ---
 
-## 3. Répartition des tâches en binôme
+## 2. Architecture & Stack Technique
 
-### Oussamat Zainoudine — Branche Git : `feature/backend-patterns`
-* **1. Design Pattern Singleton (`patterns/singleton/` & `config/`) :**
-  * Implémenter `DatabaseSingleton.js` (instance unique Sequelize).
-  * Configurer `config/database.js` pour utiliser ce Singleton.
-* **2. Base de données & Modèles Sequelize (`models/`) :**
-  * Créer les 7 modèles : `User.js`, `Member.js`, `Cycle.js`, `Tour.js`, `Contribution.js`, `Payment.js`, `ActivityLog.js`.
-  * Définir les relations dans `models/index.js`.
-* **3. Design Pattern Strategy (`patterns/strategy/`) :**
-  * Créer l'interface `PaymentStrategy.js` avec la méthode `pay(amount, currency)`.
-  * Implémenter les 3 stratégies simulées : `CashPayment.js` (validation manuelle/directe), `CardPayment.js` (simulation bac à sable), `BitcoinPayment.js` (simulation testnet).
-* **4. Services Métier (`services/`) :**
-  * `tourService.js` : création des tours, changement de statut et calcul des totaux validés côté serveur.
-  * `contributionService.js` : vérification anti-doublon (1 cotisation validée max par membre et par tour), appel à `PaymentStrategy`, sauvegarde en base MySQL, puis émission de l'événement `ContributionRecorded` sur `EventBus`.
-* **5. Authentification (`controllers/authController.js`, `middlewares/authMiddleware.js`, `routes/authRoutes.js`) :**
-  * Gestion de la connexion/déconnexion (`bcrypt` + `express-session`) et protection des routes selon le rôle (`ADMIN`, `TRESORIER`, `MEMBRE`).
+L'application repose sur une architecture **MVC (Modèle - Vue - Contrôleur)** découplée :
+- **Backend** : Node.js, Express.js, `express-session`, `bcryptjs`
+- **Base de données** : MySQL avec ORM **Sequelize**
+- **Temps réel** : WebSockets natifs via la bibliothèque **`ws`**
+- **Frontend** : HTML5, CSS3, Bootstrap 5 (CDN) et Vanilla JavaScript (`fetch` API + client `WebSocket`) servis en fichiers statiques depuis `public/` (remplaçant EJS pour une intégration API/WebSocket directe et plus rapide).
 
-### Saassai Saad — Branche Git : `feature/mvc-ws-ui`
-* **1. Design Pattern Observer (`patterns/observer/`) :**
-  * Créer `EventBus.js` (instance `EventEmitter` partagée).
-  * Créer `AuditSubscriber.js` (écoute `ContributionRecorded` et `TourUpdated` pour écrire dans `ActivityLog`).
-  * Créer `WebSocketSubscriber.js` (écoute les événements et déclenche l'envoi temps réel).
-* **2. Middleware WebSocket (`websocket/wsServer.js`) :**
-  * Serveur WebSocket (`ws`) authentifié via le partage de session Express (`sessionParser`).
-  * Diffusion filtrée des événements (`cotisation.enregistree`) vers les clients autorisés.
-* **3. Contrôleurs & Routes MVC (`controllers/`, `routes/`) :**
-  * `memberController.js` & `memberRoutes.js` (CRUD des membres).
-  * `tourController.js` & `tourRoutes.js` (gestion des cycles et tours).
-  * `contributionController.js` & `contributionRoutes.js` (saisie des cotisations via `contributionService`).
-  * `dashboardController.js` & `dashboardRoutes.js` (affichage du tableau de bord).
-* **4. Vues & Interface Temps Réel (`views/`, `public/js/dashboard.js`) :**
-  * Créer les vues EJS/Bootstrap (connexion, membres, tours, cotisations, tableau de bord).
-  * Coder le script client `public/js/dashboard.js` pour actualiser les compteurs et activités sans rechargement de page.
+### Arborescence du projet
 
----
-
-## 4. Contrat d'Interface Technique (Accords entre nos deux codes)
-
-Pour éviter tout conflit lors de la fusion de nos branches, nous respectons strictement ces noms et formats :
-
-### A. Schéma des 7 Modèles Sequelize (attributs en `camelCase`)
-* **User :** `id`, `login`, `passwordHash`, `role` (`'ADMIN'`, `'TRESORIER'`, `'MEMBRE'`), `createdAt`
-* **Member :** `id`, `fullName`, `contact`, `status` (`'ACTIF'`, `'INACTIF'`), `createdAt`
-* **Cycle :** `id`, `label`, `startDate`, `endDate`, `status` (`'PLANIFIE'`, `'OUVERT'`, `'CLOTURE'`)
-* **Tour :** `id`, `cycleId`, `beneficiaryMemberId`, `date`, `amountLimit`, `status` (`'PLANIFIE'`, `'OUVERT'`, `'CLOTURE'`)
-* **Contribution :** `id`, `tourId`, `memberId`, `amount`, `currency` (`'MAD'`), `recordedBy`, `createdAt`
-* **Payment :** `id`, `contributionId`, `method` (`'CASH'`, `'CARD'`, `'BTC'`), `status` (`'EN_ATTENTE'`, `'VALIDE'`, `'ECHOUE'`), `reference`, `amount`, `currency`, `confirmedAt`
-* **ActivityLog :** `id`, `actorId`, `action`, `entityId`, `details`, `createdAt`
-
-### B. Signatures des Services appelés par les Contrôleurs
-```javascript
-// services/tourService.js
-getAllToursWithTotals() // -> Promise<Array<{ ...tour, totalCollected, beneficiaryName }>>
-createTour({ cycleId, beneficiaryMemberId, date, amountLimit }) // -> Promise<Tour>
-updateTourStatus(tourId, newStatus, actorId) // -> Émet 'TourUpdated' sur EventBus
-
-// services/contributionService.js
-recordContribution({ tourId, memberId, amount, method, actorId })
-// -> Promise<{ contribution, payment, isDuplicate: boolean }>
-getRecentContributions(limit = 10) // -> Promise<Array>
-
-// patterns/strategy/PaymentStrategy.js
-pay(amount, currency = 'MAD')
-// -> Promise<{ status: 'VALIDE'|'EN_ATTENTE'|'ECHOUE', reference: string, confirmedAt: Date|null }>
 ```
-
-### C. Format de l'événement Observer (`patterns/observer/EventBus.js`)
-À émettre par `contributionService.js` **uniquement après confirmation en base MySQL** (quand `payment.status === 'VALIDE'`) :
-```javascript
-eventBus.emit('ContributionRecorded', {
-  actorId: 2,
-  contributionId: 15,
-  tourId: 3,
-  memberName: "Oussamat Zainoudine",
-  amount: 500,
-  currency: "MAD",
-  method: "BTC",
-  newTourTotal: 1500,
-  timestamp: new Date().toISOString()
-});
+tontine-web/
+├── config/
+│   └── database.js                # Export de l'instance Sequelize (via Singleton)
+├── controllers/
+│   ├── authController.js          # Inscription, connexion, déconnexion, session (/me)
+│   ├── contributionController.js  # Paiement d'une cotisation
+│   ├── dashboardController.js     # Liste, création, adhésion et détails d'une tontine
+│   ├── memberController.js        # Liste des membres d'une tontine
+│   └── tourController.js          # Démarrage d'une tontine et tirage des tours
+├── middlewares/
+│   └── authMiddleware.js          # Protection des routes privées (isAuthenticated)
+├── models/
+│   ├── index.js                   # Relations Sequelize et export des modèles
+│   ├── User.js                    # Utilisateurs
+│   ├── Tontine.js                 # Groupes de tontine (montant, code, statut, tour actuel)
+│   ├── Membership.js              # Appartenance User <-> Tontine (rôle, ordre de passage)
+│   └── Contribution.js            # Historique des paiements par tour et stratégie utilisée
+├── patterns/
+│   ├── singleton/
+│   │   └── DatabaseSingleton.js   # Pattern Singleton : connexion unique MySQL
+│   ├── strategy/
+│   │   ├── PaymentStrategy.js     # Pattern Strategy : interface + PaymentContext
+│   │   ├── CashPayment.js         # Stratégie paiement en espèces
+│   │   ├── CardPayment.js         # Stratégie paiement par carte
+│   │   └── BitcoinPayment.js      # Stratégie paiement Bitcoin
+│   └── observer/
+│       ├── EventBus.js            # Pattern Observer : bus d'événements central
+│       ├── AuditSubscriber.js     # Observateur : journalisation console des événements
+│       └── WebSocketSubscriber.js # Observateur : diffusion temps réel via WebSocket
+├── public/                        # <-- ZONE FRONT-END (Oussamat)
+│   ├── index.html                 # Page Connexion / Inscription
+│   ├── dashboard.html             # Tableau de bord (Créer / Rejoindre / Mes tontines)
+│   ├── tontine.html               # Espace tontine (Membres, Tours, Paiement, Flux live)
+│   ├── css/
+│   │   └── style.css              # Feuille de style personnalisée
+│   └── js/
+│       ├── auth.js                # Appels API /api/auth/*
+│       ├── dashboard.js           # Appels API /api/dashboard/*
+│       └── tontine.js             # Appels API tours/paiements + connexion WebSocket
+├── routes/
+│   ├── authRoutes.js
+│   ├── contributionRoutes.js
+│   ├── dashboardRoutes.js
+│   ├── memberRoutes.js
+│   └── tourRoutes.js
+├── services/
+│   ├── contributionService.js     # Orchestration Strategy + BDD + Observer
+│   └── tourService.js             # Tirage aléatoire des tours et passage au tour suivant
+├── websocket/
+│   └── wsServer.js                # Gestion des salons WebSocket par tontine
+├── .env.example                   # Modèle de configuration environnement
+├── app.js                         # Configuration Express, middlewares, routes et observers
+└── server.js                      # Point d'entrée : HTTP + WebSocket + sync MySQL
 ```
 
 ---
 
-## 5. Workflow Git
-1. Ne jamais coder directement sur `main`.
-2. Récupérer la structure initiale : `git pull origin main`.
-3. Créer sa branche personnelle (`git checkout -b feature/backend-patterns` pour Oussamat, `git checkout -b feature/mvc-ws-ui` pour Saad).
-4. Fusionner nos branches sur `main` mercredi pour les tests de recette (scénarios T1 à T7).
+## 3. Installation & Lancement en local
+
+### Étape 1 : Récupérer le projet et installer les dépendances
+```bash
+git pull origin main
+npm install
+```
+
+### Étape 2 : Créer la base de données MySQL
+Ouvre ton terminal MySQL ou MySQL Workbench et exécute :
+```sql
+CREATE DATABASE IF NOT EXISTS tontine_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+### Étape 3 : Configurer le fichier `.env`
+Copie `.env.example` vers `.env` à la racine du projet et renseigne tes identifiants MySQL :
+```env
+PORT=3000
+DB_HOST=localhost
+DB_USER=root
+DB_PASSWORD=ton_mot_de_passe_mysql
+DB_NAME=tontine_db
+SESSION_SECRET=tontine_secret_key_2026
+```
+
+### Étape 4 : Démarrer le serveur
+```bash
+node server.js
+```
+Tu dois voir dans le terminal :
+- `Base de données MySQL synchronisée avec Sequelize.`
+- `Serveur TontineWeb lancé sur http://localhost:3000`
+
+---
+
+## 4. Guide pour Oussamat — Quoi modifier et quoi ne pas toucher ?
+
+Tout le fonctionnement technique (formulaires, requêtes API, WebSockets en direct) est **déjà opérationnel**. Ta mission consiste à rendre l'interface belle, claire et agréable pour la démo de demain.
+
+### Ce que tu peux librement modifier et enrichir :
+1. **`public/css/style.css`** :
+   - Ajoute ta palette de couleurs, typographie, ombres, animations légères, cartes personnalisées et styles pour le fil d'actualité en direct (`#liveFeed`).
+2. **La mise en page et le design dans `public/index.html`, `public/dashboard.html`, `public/tontine.html`** :
+   - Tu peux ajouter des icônes (Bootstrap Icons / FontAwesome), des bannières explicatives, des cartes récapitulatives (ex. cagnotte totale = `cotisation × nombre de membres`), améliorer la navbar, le footer et le responsive mobile.
+3. **Les textes, labels et badges dans `public/js/dashboard.js` et `public/js/tontine.js`** :
+   - Tu peux améliorer l'affichage HTML généré pour les cartes de tontines ou les lignes du tableau des membres.
+
+### Règle d'or — Ne supprime pas ces `id` HTML :
+Les fichiers `public/js/*.js` ciblent ces identifiants exacts pour envoyer les requêtes au serveur. Garde-les intacts dans ton HTML :
+- **`index.html`** : `#loginForm`, `#loginEmail`, `#loginPassword`, `#registerForm`, `#regName`, `#regEmail`, `#regPassword`, `#authAlert`
+- **`dashboard.html`** : `#userNameDisplay`, `#logoutBtn`, `#createTontineForm`, `#tontineName`, `#tontineAmount`, `#tontineMaxMembers`, `#joinTontineForm`, `#inviteCode`, `#tontinesList`
+- **`tontine.html`** : `#tontineTitle`, `#tontineCodeBadge`, `#tontineMeta`, `#startTontineBtn`, `#paymentMethod`, `#payBtn`, `#membersTableBody`, `#wsStatus`, `#liveFeed`
+
+---
+
+## 5. Référence des Routes API (Backend)
+
+Toutes les routes (hors `/api/auth/login` et `/api/auth/register`) nécessitent une session active.
+
+| Méthode | Endpoint | Description |
+| :--- | :--- | :--- |
+| `POST` | `/api/auth/register` | Créer un compte (`{ name, email, password }`) |
+| `POST` | `/api/auth/login` | Se connecter (`{ email, password }`) |
+| `POST` | `/api/auth/logout` | Fermer la session |
+| `GET` | `/api/auth/me` | Récupérer l'utilisateur connecté |
+| `GET` | `/api/dashboard/tontines` | Lister les tontines de l'utilisateur |
+| `POST` | `/api/dashboard/tontines` | Créer une tontine (`{ name, amount, maxMembers }`) |
+| `POST` | `/api/dashboard/tontines/join` | Rejoindre via code (`{ inviteCode }`) |
+| `GET` | `/api/dashboard/tontines/:id` | Détails d'une tontine, membres et statut des paiements |
+| `POST` | `/api/tours/:tontineId/start` | Démarrer la tontine et tirer aléatoirement l'ordre des tours (Admin) |
+| `POST` | `/api/contributions/:tontineId/pay` | Payer la cotisation du tour (`{ paymentMethod: "CASH" \| "CARD" \| "BITCOIN" }`) |
+
+---
+
+## 6. Scénario de Démonstration (Soutenance)
+
+1. **Ouvrir deux fenêtres navigateur** côte à côte sur `http://localhost:3000` (session normale + navigation privée).
+2. **Créer les comptes** des membres (ex. Saad et Oussamat).
+3. **Créer une tontine** depuis le compte de Saad et partager le **code d'invitation**.
+4. **Rejoindre la tontine** depuis la seconde fenêtre avec le code.
+5. **Lancer les tours** (bouton Admin) : observer l'attribution aléatoire de l'ordre (`1..N`) et la notification **WebSocket en direct** sur les deux écrans.
+6. **Effectuer les paiements** avec différents modes (**Espèces**, **Carte**, **Bitcoin**) pour démontrer le pattern **Strategy**, la mise à jour temps réel (**Observer**) et le passage automatique au tour suivant.
